@@ -79,7 +79,7 @@ def _process_event_and_roster(event_obj):
 
     if event_obj.predictor is not None:
         for team in ['home', 'away']:
-            for predictor_stat in event_obj.predictor[f'{team}Team']['statistics']:
+            for predictor_stat in event_obj.predictor.get(f'{team}Team', {}).get('statistics', []):  # ESPN sometimes returns only an error
                 if predictor_stat['name'] == 'gameProjection':
                     processed_event[f'{team}_win_prob'] = predictor_stat['value'] if predictor_stat['value'] is not None else float(predictor_stat['displayValue'])
                 elif predictor_stat['name'] == 'matchupQuality':
@@ -196,10 +196,10 @@ if __name__ == '__main__':
             for calendar_section in calendar_sections:
                 for date in calendar_section.dates:
                     season_type = calendar_section.seasonType
-                    string_date = f"{(date + datetime.timedelta(days=-1)).strftime('%Y%m%d')}-{date.strftime('%Y%m%d')}"
+                    # ESPN rejects date ranges, so ask for each day
                     scoreboard_api = ESPNScoreboardAPI(sport_str, league_str)
-                    scoreboard_obj = scoreboard_api.get_scoreboard(string_date)
-                    for event in scoreboard_obj.events:
+                    days = [(date + datetime.timedelta(days=offset)).strftime('%Y%m%d') for offset in (-1, 0)]
+                    for event in [e for day in days for e in scoreboard_api.get_scoreboard(day).events]:
                         event_obj = event
                         event_obj_id = str(event_obj.id)
 
